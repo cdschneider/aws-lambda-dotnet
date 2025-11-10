@@ -1,29 +1,48 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace BlueprintBaseName._1;
 
 [Amazon.Lambda.Annotations.LambdaStartup]
 public class Startup
 {
+    public HostApplicationBuilder ConfigureHostBuilder()
+    {
+        var hostBuilder = new HostApplicationBuilder();
+
+        // Here we'll add an instance of our calculator service that will be used by each function
+        hostBuilder.Services.AddSingleton<ICalculatorService>(new CalculatorService());
+
+        //// Add AWS Systems Manager as a potential provider for the configuration. This is
+        //// available with the Amazon.Extensions.Configuration.SystemsManager NuGet package.
+        //hostBuilder.Configuration.AddSystemsManager("/app/settings");
+
+        //// Example of using the AWSSDK.Extensions.NETCore.Setup NuGet package to add
+        //// the Amazon S3 service client to the dependency injection container.
+        //hostBuilder.Services.AddAWSService<Amazon.S3.IAmazonS3>();
+
+        return hostBuilder;
+    }
+
     /// <summary>
-    /// Services for Lambda functions can be registered in the services dependency injection container in this method. 
+    /// Services for Lambda functions can be registered in the services dependency injection container in this method.
     ///
     /// The services can be injected into the Lambda function through the containing type's constructor or as a
     /// parameter in the Lambda function using the FromService attribute. Services injected for the constructor have
     /// the lifetime of the Lambda compute container. Services injected as parameters are created within the scope
     /// of the function invocation.
     /// </summary>
-    public void ConfigureServices(IServiceCollection services)
-    {
+    // public void ConfigureServices(IServiceCollection services)
+    // {
         // Here we'll add an instance of our calculator service that will be used by each function
-        services.AddSingleton<ICalculatorService>(new CalculatorService());
+        //services.AddSingleton<ICalculatorService>(new CalculatorService());
 
         //// Example of creating the IConfiguration object and
         //// adding it to the dependency injection container.
         //var builder = new ConfigurationBuilder()
         //                    .AddJsonFile("appsettings.json", true);
 
-        //// Add AWS Systems Manager as a potential provider for the configuration. This is 
+        //// Add AWS Systems Manager as a potential provider for the configuration. This is
         //// available with the Amazon.Extensions.Configuration.SystemsManager NuGet package.
         //builder.AddSystemsManager("/app/settings");
 
@@ -33,5 +52,5 @@ public class Startup
         //// Example of using the AWSSDK.Extensions.NETCore.Setup NuGet package to add
         //// the Amazon S3 service client to the dependency injection container.
         //services.AddAWSService<Amazon.S3.IAmazonS3>();
-    }
+    //}
 }
