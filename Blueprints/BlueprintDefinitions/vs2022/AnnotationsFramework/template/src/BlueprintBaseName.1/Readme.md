@@ -150,7 +150,7 @@ original declaration should be manually removed.
 ## Dependency Injection integration
 
 Lambda Annotations supports dependency injection. A class can be marked with a `LambdaStartup` attribute. The class will 
-have a `ConfigureServices` method for configuring services.
+have a `ConfigureHostBuilder` method for configuring services.
 
 The services can be injected by either constructor injection or using the `FromServices` attribute on a method parameter of
 the function decorated with the `LambdaFunction` attribute.
@@ -163,10 +163,14 @@ Example startup class:
 [LambdaStartup]
 public class Startup
 {
-    public void ConfigureServices(IServiceCollection services)
+    public HostApplicationBuilder ConfigureHostBuilder()
     {
-        services.AddAWSService<Amazon.S3.IAmazonS3>();
-        services.AddScoped<ITracker, DefaultTracker>();
+        var hostBuilder = new HostApplicationBuilder();
+        
+        hostBuilder.Services.AddAWSService<Amazon.S3.IAmazonS3>();
+        hostBuilder.Services.AddScoped<ITracker, DefaultTracker>();
+        
+        return hostBuilder;
     }
 }
 ```
@@ -341,10 +345,11 @@ Here the `ICalculatorService` is registered as a singleton service in the collec
 [LambdaStartup]
 public class Startup
 {
-
-    public void ConfigureServices(IServiceCollection services)
+    public HostApplicationBuilder ConfigureHostBuilder()
     {
-        services.AddSingleton<ICalculatorService, DefaultCalculatorService>();
+        var hostBuilder = new HostApplicationBuilder();
+        hostBuilder.Services.AddSingleton<ICalculatorService, DefaultCalculatorService>();
+        return hostBuilder;
     }
 }
 ```
@@ -453,18 +458,25 @@ informational purposes, as a user of the Lambda Annotations framework this code 
 public class Functions_Add_Generated
 {
     private readonly ServiceProvider serviceProvider;
+    private readonly IHost host;
 
     public Functions_Add_Generated()
     {
-        var services = new ServiceCollection();
+        var startup = new CloudCalculator.Startup();
+        var hostBuilder = startup.ConfigureHostBuilder();
 
         // By default, Lambda function class is added to the service container using the singleton lifetime
-        // To use a different lifetime, specify the lifetime in Startup.ConfigureServices(IServiceCollection) method.
-        services.AddSingleton<Functions>();
+        // To use a different lifetime, specify the lifetime in Startup.ConfigureHostBuilder() method.
+        hostBuilder.Services.AddSingleton<Functions>();
+        hostBuilder.Services.AddSingleton<Amazon.Lambda.Serialization.SystemTextJson.DefaultLambdaJsonSerializer>();
 
-        var startup = new CloudCalculator.Startup();
-        startup.ConfigureServices(services);
-        serviceProvider = services.BuildServiceProvider();
+        serviceProvider = hostBuilder.Services.BuildServiceProvider();
+
+        host = hostBuilder.Build();
+        host.RunAsync();
+
+        // Eagerly build Functions and its dependencies to make constructor time appear on INIT_REPORTS
+        _ = serviceProvider.GetRequiredService<Functions>();
     }
 
     public Amazon.Lambda.APIGatewayEvents.APIGatewayHttpApiV2ProxyResponse Add(Amazon.Lambda.APIGatewayEvents.APIGatewayHttpApiV2ProxyRequest request, Amazon.Lambda.Core.ILambdaContext context)
@@ -548,16 +560,20 @@ service has state that should not be preserved per invocation.
 [LambdaStartup]
 public class Startup
 {
-    public void ConfigureServices(IServiceCollection services)
+    public HostApplicationBuilder ConfigureHostBuilder()
     {
+        var hostBuilder = new HostApplicationBuilder();
+        
         // Using the AWSSDK.Extensions.NETCore.Setup package add the AWS SDK's S3 client
-        services.AddAWSService<Amazon.S3.IAmazonS3>();
+        hostBuilder.Services.AddAWSService<Amazon.S3.IAmazonS3>();
 
         // Add service for handling image manipulation. 
         // IImageServices is added as transient service so a new instance
         // is created for each Lambda invocation. This can be important if services
         // have state that should not be persisted per invocation.
-        services.AddTransient<IImageServices, DefaultImageServices>();
+        hostBuilder.Services.AddTransient<IImageServices, DefaultImageServices>();
+        
+        return hostBuilder;
     }
 }
 ```
@@ -664,18 +680,25 @@ informational purposes, as a user of the Lambda Annotations framework this code 
 public class Functions_Resize_Generated
 {
     private readonly ServiceProvider serviceProvider;
+    private readonly IHost host;
 
     public Functions_Resize_Generated()
     {
-        var services = new ServiceCollection();
+        var startup = new ImageResizerFunction.Startup();
+        var hostBuilder = startup.ConfigureHostBuilder();
 
         // By default, Lambda function class is added to the service container using the singleton lifetime
-        // To use a different lifetime, specify the lifetime in Startup.ConfigureServices(IServiceCollection) method.
-        services.AddSingleton<Functions>();
+        // To use a different lifetime, specify the lifetime in Startup.ConfigureHostBuilder() method.
+        hostBuilder.Services.AddSingleton<Functions>();
+        hostBuilder.Services.AddSingleton<Amazon.Lambda.Serialization.SystemTextJson.DefaultLambdaJsonSerializer>();
 
-        var startup = new ImageResizerFunction.Startup();
-        startup.ConfigureServices(services);
-        serviceProvider = services.BuildServiceProvider();
+        serviceProvider = hostBuilder.Services.BuildServiceProvider();
+
+        host = hostBuilder.Build();
+        host.RunAsync();
+
+        // Eagerly build Functions and its dependencies to make constructor time appear on INIT_REPORTS
+        _ = serviceProvider.GetRequiredService<Functions>();
     }
 
     public async System.Threading.Tasks.Task Resize(Amazon.Lambda.S3Events.S3Event evnt, Amazon.Lambda.Core.ILambdaContext __context__)

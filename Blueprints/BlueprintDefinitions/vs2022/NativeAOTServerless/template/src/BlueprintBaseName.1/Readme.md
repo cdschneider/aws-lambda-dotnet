@@ -3,7 +3,7 @@
 This starter project consists of:
 * serverless.template - an AWS CloudFormation Serverless Application Model template file for declaring your Serverless functions and other AWS resources.
 * Function.cs - contains a class with a `Main` method that starts the bootstrap and a single function handler method.
-* Startup.cs - When using dependency injection the services can be registered in the ConfigureServices of this type.
+* Startup.cs - When using dependency injection the services can be registered in the ConfigureHostBuilder method of this type.
 * aws-lambda-tools-defaults.json - default argument settings for use with Visual Studio and command line deployment tools for AWS.
 
 You may also have a test project depending on the options selected.
